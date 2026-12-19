@@ -18,7 +18,7 @@ use strum::{EnumIter, IntoEnumIterator};
 /// Languages supported by difftastic. Each language here has a
 /// corresponding tree-sitter parser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumIter)]
-pub(crate) enum Language {
+pub enum Language {
     Ada,
     Apex,
     Asm,
@@ -87,7 +87,7 @@ pub(crate) enum Language {
 /// as a specific languages, rather than using the normal language
 /// detection logic.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum LanguageOverride {
+pub enum LanguageOverride {
     /// Treat the file as this language regardless of what language
     /// detection thinks.
     Language(Language),
@@ -112,6 +112,32 @@ pub(crate) fn language_override_from_name(name: &str) -> Option<LanguageOverride
     }
 
     None
+}
+
+impl LanguageOverride {
+    /// Parse a language override name, matching difftastic's CLI names and
+    /// accepting `"text"` for plain-text mode.
+    pub fn from_name(name: &str) -> Option<Self> {
+        language_override_from_name(name)
+    }
+}
+
+impl Language {
+    /// The human-readable name of this language.
+    pub fn name(self) -> &'static str {
+        language_name(self)
+    }
+
+    /// Look up a language by its human-readable name, case-insensitively.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let name = name.trim();
+        Language::iter().find(|language| language_name(*language).eq_ignore_ascii_case(name))
+    }
+
+    /// All supported languages.
+    pub fn all() -> Vec<Self> {
+        Language::iter().collect()
+    }
 }
 
 /// The language name shown to the user.
