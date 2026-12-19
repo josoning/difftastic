@@ -1,203 +1,107 @@
-<p align="center">
-  <a href="#readme"><img src="img/logo.png" alt="it's difftastic!"/></a>
-  <br>
-  <a href="https://difftastic.wilfred.me.uk/introduction.html"><img src="https://img.shields.io/badge/manual-en-brightgreen?style=plastic" alt="English manual"></a>
-  <a href="https://difftastic.wilfred.me.uk/zh-CN/"><img src="https://img.shields.io/badge/manual-zh--CN-brightgreen?style=plastic" alt="Chinese manual"></a>
-  <a href="https://crates.io/crates/difftastic"><img src="https://img.shields.io/crates/v/difftastic.svg?style=plastic" alt="crates.io"></a>
-  <a href="https://codecov.io/gh/Wilfred/difftastic"><img src="https://img.shields.io/codecov/c/github/Wilfred/difftastic?style=plastic&token=dZzAZtQT2S" alt="codecov.io"></a>
-</p>
+# libdifftastic
 
-Difftastic is a structural diff tool that compares files based on
-their syntax.
+基于 [difftastic](https://github.com/Wilfred/difftastic) **0.72.0** 裁剪出的语法感知 diff 库，面向版本控制系统的 diff 分析后端。
 
-**For installation instructions, see
-[Installation](https://difftastic.wilfred.me.uk/installation.html) in
-[the manual](https://difftastic.wilfred.me.uk/).**
+本仓库保留 difftastic 的语法树解析、结构 diff、行级回退和语法高亮分类，移除了命令行、终端渲染、目录遍历、冲突标记解析、gitattributes 处理和文档站点等内容。
 
-## Examples
+## 能力
 
-![Screenshot of difftastic and Rust](img/wrap_expr.png)
+- 使用 tree-sitter 解析源代码，按语法结构比较内容，而不是逐行比较。
+- 返回变更 token 的位置和类型（整 token、字符串/注释中的词、变更项上下文）。
+- 返回按配置合并的 hunk 和对齐后的行号。
+- 支持语言自动检测、显式语言/纯文本覆盖。
+- 支持 `ignore_comments`、`strip_cr`、字节上限、解析错误上限和图规模上限。
+- 支持二进制内容检测；二进制结果只报告字节变化。
+- 不支持的语言或解析失败时，自动回退到行级 + 词级 diff。
 
-^ Difftastic understands exactly which pieces of syntax have changed,
-and can highlight them in context.
+## 作为依赖使用
 
-![Screenshot of difftastic and HTML](img/html.png)
-
-^ Difftastic understands when whitespace matters, and when it's just
-an indentation change.
-
-![Screenshot of difftastic and JS](img/reformat.png)
-
-^ Difftastic is not line-oriented. If you reformat your code and it's
-now split over multiple lines, difftastic will show you what's
-actually changed.
-
-![Screenshot of difftastic and git](img/git.png)
-
-^ Difftastic is compatible with git (see [the configuration
-instructions](https://difftastic.wilfred.me.uk/git.html)), as well as
-many other version control systems.
-
-## Languages Supported
-
-Difftastic supports over 30 programming languages, see [the
-manual](https://difftastic.wilfred.me.uk/languages_supported.html) for the full list.
-
-If a file has an unrecognised extension, difftastic uses a
-line-oriented diff with word highlighting.
-
-## Known Issues
-
-Performance. Difftastic scales relatively poorly on files with a large
-number of changes, and can use a lot of memory.
-
-Display. Difftastic has a side-by-side display which usually works well, but can
-be confusing.
-
-Robustness. Difftastic regularly has releases that fix crashes.
-
-## Non-goals
-
-Patching. Difftastic output is intended for human consumption, and it
-does not generate patches that you can apply later. Use `diff` if you
-need a patch.
-
-(Patch files are also line-oriented, which is too limited for
-difftastic. Difftastic might find additions and removals on the same
-line, and it tracks the relationship between line numbers in the old
-and new file.)
-
-Merging. AST merging is a hard problem that difftastic does not
-address. You might be interested in the [mergiraf
-tool](https://mergiraf.org/) ("merge giraffe"), which does do AST
-merging.
-
-## FAQ
-
-### Can I use difftastic with git?
-
-You can! The difftastic manual [includes instructions for git
-usage](https://difftastic.wilfred.me.uk/git.html). You can also use it
-[with mercurial](https://difftastic.wilfred.me.uk/mercurial.html).
-
-If you're an Emacs user, check out [this blog
-post](https://tsdh.org/posts/2022-08-01-difftastic-diffing-with-magit.html)
-showing one way to use difftastic with magit, as well as
-[difftastic.el](https://github.com/pkryger/difftastic.el).
-
-### Does difftastic integrate with my favourite tool?
-
-Probably not. Difftastic is young. Consider writing a plugin for your
-favourite tool, and I will link it in the README!
-
-### What about parse errors?
-
-By default, difftastic falls back to a line-oriented diff whenever
-parse errors are encountered.
-
-This is a conservative choice to ensure that difftastic never claims
-that two syntactically different files are the same.
-
-Parse errors can occur if the file uses language features that the
-parser does not understand, if the language relies on a preprocessor
-before parsing (e.g. C++), or if the file has genuine syntactic
-mistakes.
-
-In practice, difftastic virtually always produces a good result when
-there are a few minor parse errors. Consider allowing a small number
-of parse errors when using difftastic.
-
-```
-$ export DFT_PARSE_ERROR_LIMIT=20
-$ difft foo1.c foo2.c
+```toml
+[dependencies]
+libdifftastic = { path = "../libdifftastic" }
 ```
 
-### Can difftastic help me with merge conflicts?
+```rust
+use std::path::Path;
+use libdifftastic::{diff_text, DiffOptions};
 
-Yes! As of version 0.50 (released 2023-08-16), difftastic understands merge conflict markers
-(i.e. `<<<<<<<`, `=======` and `>>>>>>>`).
+let old = "fn main() { let value = 1; }\n";
+let new = "fn main() { let value = 2; }\n";
 
-Pass your file with conflicts as a single argument to
-difftastic. Difftastic will construct the two conflicting files and
-diff those.
+let diff = diff_text(
+    Path::new("src/main.rs"),
+    old,
+    new,
+    &DiffOptions::default(),
+);
 
-```
-$ difft file_with_conflicts.js
-```
-
-### Can difftastic do merges?
-
-No. AST merging is a hard problem that difftastic does not address.
-
-AST diffing is a lossy process from the perspective of a text
-diff. Difftastic will ignore whitespace that isn't syntactically
-significant, but merging requires tracking whitespace.
-
-The [mergiraf](https://mergiraf.org/) tool does offer merges based on
-a tree-sitter AST however.
-
-### Can difftastic ignore reordering?
-
-No. Difftastic always considers order to be important, so diffing
-e.g. `set(1, 2)` and `set(2, 1)` will show changes.
-
-If you're diffing JSON, consider sorting the keys before passing them
-to difftastic.
-
-```
-$ difft <(jq --sort-keys < file_1.json) <(jq --sort-keys < file_2.json)
+assert!(diff.has_changes());
+for token in &diff.new_tokens {
+    println!(
+        "new token at {}:{}..{} ({:?}, {:?})",
+        token.line, token.start_col, token.end_col, token.kind, token.highlight
+    );
+}
 ```
 
-See also [Tricky Cases: Unordered Data
-Types](https://difftastic.wilfred.me.uk/tricky_cases.html#unordered-data-types)
-in the manual.
+更多入口：
 
-### Can I use difftastic to check for syntactic changes without diffing?
+- `diff_text(path, old_src, new_src, options)`：已经解码的文本。
+- `diff_bytes(path, old_bytes, new_bytes, options)`：原始字节，自动识别文本/二进制。
+- `diff_files(old_path, new_path, options)`：读取两个文件并分析，使用新文件路径检测语言。
 
-Yes. Difftastic can check if the two files have the same AST, without
-calculating a diff. This is much faster than normal diffing, and
-useful for building tools that check for changes.
+完整示例见 [`examples/diff_text.rs`](examples/diff_text.rs)。
 
-For example:
+## 结果约定
 
+- `line`、`start_col`、`end_col` 都是 **0 起始**；`start_col` / `end_col` 是行内字节偏移。
+- 文本在分析前会进行 CR 归一化（默认开启）和末尾换行归一化，token 位置对应归一化后的文本。
+- `old_tokens` 表示旧文件中的删除/词变更，`new_tokens` 表示新文件中的新增/词变更。
+- `DiffHunk::aligned_lines` 包含 `context_lines` 配置的上下文行；`old_novel_lines` / `new_novel_lines` 只包含发生变化的行。
+- `format` 为 `PlainText` 或 `TextFallback` 时，说明使用了行级回退；`TextFallback::reason` 给出原因。
+- `has_changes()` 对二进制按字节比较，对文本按结构 diff 结果判断。
+
+## 配置
+
+`DiffOptions` 默认值与 difftastic CLI 的安全默认值一致：
+
+| 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| `graph_limit` | 3,000,000 | 内部 diff 图顶点上限，超出后回退到行级 diff |
+| `byte_limit` | 1,000,000 | 单侧输入字节上限，超出后回退到行级 diff |
+| `parse_error_limit` | 0 | 容忍的 tree-sitter 解析错误数 |
+| `ignore_comments` | `false` | 比较时忽略注释 |
+| `strip_cr` | `true` | 比较前删除 `\r` |
+| `context_lines` | 3 | hunk 周围保留的未变更行数 |
+| `language_override` | `None` | 强制指定 `Language` 或 `PlainText` |
+
+## 裁剪说明
+
+已移除：
+
+- `difft` 可执行文件和 `clap` 参数解析；
+- 终端 side-by-side / inline / JSON 渲染及终端宽度/颜色处理；
+- 目录遍历、目录对比、冲突标记解析、`.gitattributes` 判断；
+- 打包配置、文档站点、翻译、截图、示例静态资源和演示/样本文件。
+
+保留：
+
+- `src/parse/`、`src/diff/`、`src/line_parser.rs` 等分析核心；
+- 全部 tree-sitter 语言解析器和 vendored 解析器；
+- 必要的 MIT 许可证、AI policy 和原始 CHANGELOG。
+
+## 构建与测试
+
+```bash
+cargo test
+cargo check --lib
+cargo run --example diff_text
 ```
-$ difft --check-only --exit-code before.js after.js
-```
 
-This will set the exit code to 0 if there are no syntactic changes, or
-1 if there are changes found.
+本库的 MSRV 保留为 Rust 1.85.0，但仓库不再强制固定工具链。
 
-### Why aren't colours appearing in my terminal?
+## 上游与许可
 
-Difftastic uses ANSI bright colours by default, but some terminal
-themes show bright colours as grey. Solarized is a popular theme that
-does this.
-
-If you're a Solarized user, use `export DFT_BACKGROUND=light` to
-disable bright colours, or try a different terminal colour scheme.
-
-### How does it work?
-
-Difftastic treats structural diffing as a graph problem, and uses
-Dijkstra's algorithm.
-
-My [blog
-post](https://www.wilfred.me.uk/blog/2022/09/06/difftastic-the-fantastic-diff/)
-describes the design, and there is also an [internals section in the
-manual](https://difftastic.wilfred.me.uk/diffing.html).
-
-## Translation
-
-+ [Chinese](./translation/zh-CN/README-zh-CN.md)
-
-## License
-
-Difftastic is open source under the MIT license, see LICENSE for more
-details.
-
-This repository also includes tree-sitter parsers by other authors in
-the `vendored_parsers/` directory. These are a mix of the MIT license and the
-Apache license. See `vendored_parsers/*/LICENSE` for more details.
-
-Files in `sample_files/` are also under the MIT license unless stated
-otherwise in their headers.
+- Upstream: <https://github.com/Wilfred/difftastic>
+- 选定稳定版本: `0.72.0`（提交 `6201bc988aba1f5fc49cd0799461fba2aed5e0cf`）
+- 许可证: MIT，见 [`LICENSE`](LICENSE)

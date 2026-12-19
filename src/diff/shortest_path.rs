@@ -42,7 +42,6 @@
 //! effective.
 
 use std::cmp::Reverse;
-use std::env;
 
 use bumpalo::Bump;
 use radix_heap::RadixHeapMap;
@@ -100,8 +99,8 @@ fn shortest_vertex_path<'s, 'v>(
 
                 if seen.len() > graph_limit {
                     info!(
-                        "Reached graph limit, arena consumed {}",
-                        humansize::format_size(vertex_arena.allocated_bytes(), humansize::BINARY),
+                        "Reached graph limit, arena consumed {} bytes",
+                        vertex_arena.allocated_bytes(),
                     );
                     return Err(ExceededGraphLimit {});
                 }
@@ -111,10 +110,10 @@ fn shortest_vertex_path<'s, 'v>(
     };
 
     info!(
-        "Saw {} vertices (a Vertex is {} bytes), arena consumed {}, with {} vertices left on heap.",
+        "Saw {} vertices (a Vertex is {} bytes), arena consumed {} bytes, with {} vertices left on heap.",
         seen.len(),
         std::mem::size_of::<Vertex>(),
-        humansize::format_size(vertex_arena.allocated_bytes(), humansize::BINARY),
+        vertex_arena.allocated_bytes(),
         heap.len(),
     );
 
@@ -248,11 +247,7 @@ pub(crate) fn mark_syntax<'a>(
 
     let route = shortest_path(start, &vertex_arena, size_hint, graph_limit)?;
 
-    let print_length = if env::var("DFT_VERBOSE").is_ok() {
-        50
-    } else {
-        5
-    };
+    let print_length = 5;
     debug!(
         "Initial {} items on path: {:#?}",
         print_length,
@@ -286,7 +281,7 @@ mod tests {
     use crate::diff::changes::ChangeKind;
     use crate::diff::graph::Edge::*;
     use crate::options::DEFAULT_GRAPH_LIMIT;
-    use crate::syntax::{init_all_info, AtomKind};
+    use crate::parse::syntax::{init_all_info, AtomKind};
 
     fn pos_helper(line: u32) -> Vec<SingleLineSpan> {
         vec![SingleLineSpan {

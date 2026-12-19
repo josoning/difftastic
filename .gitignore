@@ -3,8 +3,5 @@
 perf.data*
 flamegraph.svg
 .idea
-
-sample_files/compare.result
-
 notes.md
 perf_baseline_*.txt

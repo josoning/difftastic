@@ -51,14 +51,7 @@ fn split_unchanged<'a>(
     rhs_nodes: &[&'a Syntax<'a>],
     change_map: &mut ChangeMap<'a>,
 ) -> Vec<(Vec<&'a Syntax<'a>>, Vec<&'a Syntax<'a>>)> {
-    let size_threshold = if let Ok(env_threshold) = std::env::var("DFT_TINY_THRESHOLD") {
-        env_threshold
-            .parse::<u32>()
-            .ok()
-            .unwrap_or(TINY_TREE_THRESHOLD)
-    } else {
-        TINY_TREE_THRESHOLD
-    };
+    let size_threshold = TINY_TREE_THRESHOLD;
 
     let mut res: Vec<(Vec<&'a Syntax<'a>>, Vec<&'a Syntax<'a>>)> = vec![];
     for (cs, lhs_section_nodes, rhs_section_nodes) in
@@ -195,7 +188,7 @@ fn is_mostly_unchanged_list(lhs: &Syntax, rhs: &Syntax) -> bool {
 /// This is important in cases where we have two adjacent lists that
 /// have a small number of changes.
 ///
-/// ```
+/// ```text
 /// ; old
 /// (1 2 3 4) (a b c d)
 ///
@@ -528,8 +521,8 @@ mod tests {
 
     use super::*;
     use crate::parse::guess_language;
+    use crate::parse::syntax::init_all_info;
     use crate::parse::tree_sitter_parser::{from_language, parse};
-    use crate::syntax::init_all_info;
 
     #[test]
     fn test_shrink_unchanged_at_start() {

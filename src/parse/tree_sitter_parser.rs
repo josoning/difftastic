@@ -1448,40 +1448,6 @@ fn tree_highlights(
     }
 }
 
-pub(crate) fn print_tree(src: &str, tree: &tree_sitter::Tree) {
-    let mut cursor = tree.walk();
-    print_cursor(src, &mut cursor, 0);
-}
-
-fn print_cursor(src: &str, cursor: &mut ts::TreeCursor, depth: usize) {
-    loop {
-        let node = cursor.node();
-
-        let formatted_node = format!(
-            "{} {} - {}",
-            node.kind().replace('\n', "\\n"),
-            node.start_position(),
-            node.end_position()
-        );
-
-        if node.child_count() == 0 {
-            let node_src = &src[node.start_byte()..node.end_byte()];
-            println!("{}{} {:?}", "  ".repeat(depth), formatted_node, node_src);
-        } else {
-            println!("{}{}", "  ".repeat(depth), formatted_node,);
-        }
-
-        if cursor.goto_first_child() {
-            print_cursor(src, cursor, depth + 1);
-            cursor.goto_parent();
-        }
-
-        if !cursor.goto_next_sibling() {
-            break;
-        }
-    }
-}
-
 pub(crate) fn comment_positions(
     tree: &tree_sitter::Tree,
     src: &str,
@@ -1627,6 +1593,7 @@ pub(crate) fn to_syntax<'a>(
 }
 
 /// Parse `src` with tree-sitter and convert to difftastic Syntax.
+#[cfg(test)]
 pub(crate) fn parse<'a>(
     arena: &'a Arena<Syntax<'a>>,
     src: &str,

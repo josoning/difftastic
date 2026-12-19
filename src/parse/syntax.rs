@@ -3,9 +3,9 @@
 #![allow(clippy::mutable_key_type)] // Hash for Syntax doesn't use mutable fields.
 
 use std::cell::Cell;
+use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroU32;
-use std::{env, fmt};
 
 use line_numbers::{LinePositions, SingleLineSpan};
 use typed_arena::Arena;
@@ -157,7 +157,6 @@ impl<'a> fmt::Debug for Syntax<'a> {
                 children,
                 close_content,
                 close_position,
-                info,
                 ..
             } => {
                 let mut ds = f.debug_struct(&format!(
@@ -172,23 +171,10 @@ impl<'a> fmt::Debug for Syntax<'a> {
                     .field("close_content", &close_content)
                     .field("close_position", &dbg_pos(close_position));
 
-                if env::var("DFT_VERBOSE").is_ok() {
-                    let next_sibling_s = match info.next_sibling.get() {
-                        Some(List { .. }) => "Some(List)",
-                        Some(Atom { .. }) => "Some(Atom)",
-                        None => "None",
-                    };
-                    ds.field("next_sibling", &next_sibling_s);
-                }
-
                 ds.finish()
             }
             Atom {
-                content,
-                position,
-                info,
-                kind: highlight,
-                ..
+                content, position, ..
             } => {
                 let mut ds = f.debug_struct(&format!(
                     "Atom id:{} content_id:{}",
@@ -197,16 +183,6 @@ impl<'a> fmt::Debug for Syntax<'a> {
                 ));
                 ds.field("content", &content);
                 ds.field("position", &dbg_pos(position));
-
-                if env::var("DFT_VERBOSE").is_ok() {
-                    ds.field("highlight", highlight);
-                    let next_sibling_s = match info.next_sibling.get() {
-                        Some(List { .. }) => "Some(List)",
-                        Some(Atom { .. }) => "Some(Atom)",
-                        None => "None",
-                    };
-                    ds.field("next_sibling", &next_sibling_s);
-                }
 
                 ds.finish()
             }
@@ -392,43 +368,6 @@ pub(crate) fn init_all_info<'a>(lhs_roots: &[&'a Syntax<'a>], rhs_roots: &[&'a S
     init_info(lhs_roots, rhs_roots);
     init_next_prev(lhs_roots);
     init_next_prev(rhs_roots);
-}
-
-pub(crate) fn print_as_dot<'a>(roots: &[&'a Syntax<'a>]) {
-    println!("digraph {{");
-    print_as_dot_(roots);
-    println!("}}");
-}
-
-fn print_as_dot_<'a>(nodes: &[&'a Syntax<'a>]) {
-    for node in nodes {
-        let label = match node {
-            List {
-                open_content,
-                close_content,
-                ..
-            } => {
-                if open_content != "" {
-                    format!("[label=\"{open_content}{close_content}\"]")
-                } else {
-                    "[style=dotted]".to_owned()
-                }
-            }
-            Atom { content, .. } => {
-                let content = content.replace('\"', "\\\"");
-                format!("[label=\"{content}\"]")
-            }
-        };
-
-        println!("  id{} {};", node.id().get(), label);
-
-        if let List { children, .. } = node {
-            for child in children {
-                println!("  id{} -> id{};", node.id().get(), child.id().get());
-            }
-            print_as_dot_(children);
-        }
-    }
 }
 
 fn init_info<'a>(lhs_roots: &[&'a Syntax<'a>], rhs_roots: &[&'a Syntax<'a>]) {
